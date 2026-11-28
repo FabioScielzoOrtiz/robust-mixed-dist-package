@@ -66,86 +66,136 @@ def get_dist_objects():
 
 ################################################################################
 
+def _gower_partial(xq_i, xq_r, rng, xb_i, xb_r, xm_i, xm_r):
+    """Numerator and denominator of Gower's (1971) similarity for one pair of units.
+    Missing values (NaN) do not count; double absences (0-0) in binary variables do
+    not count either (Jaccard), as in Gower (1971)."""
+    num, den = 0.0, 0.0
+    for a, b, r in zip(xq_i, xq_r, rng):
+        if np.isnan(a) or np.isnan(b):
+            continue
+        num += 1.0 - abs(a - b) / r
+        den += 1.0
+    for a, b in zip(xb_i, xb_r):
+        if np.isnan(a) or np.isnan(b) or (a == 0 and b == 0):
+            continue
+        num += float(a == 1 and b == 1)
+        den += 1.0
+    for a, b in zip(xm_i, xm_r):
+        if np.isnan(a) or np.isnan(b):
+            continue
+        num += float(a == b)
+        den += 1.0
+    return num, den
+
+
 def simple_gower_dist(xi, xr, rng, p1, p2, p3) :
     """
-    Compute method.
-    
+    Gower's (1971) distance between two observations of mixed type.
+
+    Gower's similarity coefficient is
+
+        s = [ sum_h (1 - |x_ih - x_rh| / G_h) + a + alpha ] / [ p1 + (p2 - d) + p3 ],
+
+    where G_h is the range of the h-th quantitative variable, a and d are the numbers
+    of joint presences (1-1) and double absences (0-0) in the binary variables (Jaccard:
+    double absences are not counted), and alpha is the number of agreements in the
+    multi-class variables. More generally s = sum_k w_k s_k / sum_k w_k, with w_k = 0
+    for a double absence or a missing value. The distance returned is
+    sqrt(1 - s), which is Euclidean when there are no missing values (Gower, 1971).
+
     Parameters:
-        xi, xr: a pair of mixed data vectors. They represent a couple of statistical observations.
-        X: a pandas/polars data-frame or a numpy array. It represents a data matrix.
-        p1, p2, p3: number of quantitative, binary and multi-class variables in the considered data matrix, respectively. Must be a non negative integer.
+        xi, xr: a pair of mixed data vectors (quantitative, then binary coded 0/1, then
+            multi-class coded as numbers). Missing values as NaN.
+        rng: ranges of the p1 quantitative variables, computed on the whole data matrix.
+        p1, p2, p3: number of quantitative, binary and multi-class variables.
 
     Returns:
-        dist: the Simple Gower distance between the observations `xi` and `xr`.
-    """    
+        dist: Gower's distance sqrt(1 - s) between `xi` and `xr` (NaN if the pair has no
+            valid comparison).
+    """
+    xi = np.asarray(ensure_flat_array(xi), dtype=float)
+    xr = np.asarray(ensure_flat_array(xr), dtype=float)
+    rng = np.asarray(rng, dtype=float).copy()
+    rng[rng == 0] = 1  # a constant variable: every pair agrees on it
 
-    #if hasattr(X, "to_numpy"):
-    #    X = X.to_numpy()
-    xi = ensure_flat_array(xi)
-    xr = ensure_flat_array(xr)
-
-    dist_objects = get_dist_objects()
-
-    xi_quant = xi[0:p1] ; xr_quant = xr[0:p1] ; 
-    xi_bin = xi[(p1):(p1+p2)] ; xr_bin = xr[(p1):(p1+p2)]
-    xi_multi = xi[(p1+p2):(p1+p2+p3)] ; xr_multi = xr[(p1+p2):(p1+p2+p3)]
-
-    rng[rng == 0] = 1  # evitar división por cero
-    
-    dist1 = np.sum(np.abs(xi_quant - xr_quant)/rng) if p1 > 0 else 0
-    dist2 = dist_objects['jaccard'](xi_bin, xr_bin) if p2 > 0 else 0
-    dist3 = dist_objects['hamming'](xi_multi, xr_multi) if p3 > 0 else 0
-    dist = dist1 + dist2 + dist3
-
-    return dist
+    num, den = _gower_partial(
+        xi[0:p1], xr[0:p1], rng,
+        xi[p1:p1 + p2], xr[p1:p1 + p2],
+        xi[p1 + p2:p1 + p2 + p3], xr[p1 + p2:p1 + p2 + p3],
+    )
+    if den == 0:
+        return np.nan
+    return np.sqrt(max(0.0, 1.0 - num / den))
 
 ################################################################################
 
 def simple_gower_dist_matrix(X, p1, p2, p3):
     """
-    Cálculo matricial de la distancia simple de Gower entre todas las filas de X.
+    Matrix of Gower's (1971) distances between all the rows of X.
+
+    s_ij = sum_k w_ijk s_ijk / sum_k w_ijk, with
+      - quantitative k: s_ijk = 1 - |x_ik - x_jk| / G_k (G_k = range of variable k);
+      - binary k (coded 0/1): s_ijk = 1 for 1-1, 0 for 1-0 or 0-1, and w_ijk = 0 for
+        0-0 (double absences are not counted: Jaccard);
+      - multi-class k: s_ijk = 1 if the categories coincide, 0 otherwise;
+      - w_ijk = 0 if x_ik or x_jk is missing (NaN).
+    The distance is d_ij = sqrt(1 - s_ij), Euclidean when there are no missing values
+    (Gower, 1971).
 
     Parameters:
-        X: np.ndarray o DataFrame (se convierte a np.ndarray).
-        p1: número de columnas numéricas.
-        p2: número de columnas binarias.
-        p3: número de columnas categóricas (multi-clase).
+        X: np.ndarray or DataFrame, columns ordered as p1 quantitative, p2 binary (0/1)
+            and p3 multi-class (coded as numbers). Missing values as NaN.
+        p1, p2, p3: number of quantitative, binary and multi-class columns.
 
     Returns:
-        D: matriz de distancias (n x n) con la distancia de Gower simple entre observaciones.
+        D: (n x n) matrix of Gower's distances. Pairs with no valid comparison get NaN
+           (a warning is raised).
     """
 
     if hasattr(X, "to_numpy"):
         X = X.to_numpy()
-
-    dist_matrix_objects = get_dist_matrix_objects()
-
-    # Separar bloques
-    X_quant = X[:, 0:p1] if p1 > 0 else None
-    X_bin = X[:, p1:p1 + p2] if p2 > 0 else None
-    X_multi = X[:, p1 + p2:p1 + p2 + p3] if p3 > 0 else None
-
+    X = np.asarray(X, dtype=float)
     n = X.shape[0]
-    D = np.zeros((n, n))
 
-    # Distancia cuantitativa: Manhattan normalizada por rango
-    if p1 > 0:
-        rng = np.max(X_quant, axis=0) - np.min(X_quant, axis=0)
-        rng[rng == 0] = 1  # evitar división por cero
-        X_quant_norm = X_quant / rng
-        dist_quant = dist_matrix_objects['minkowski'](X_quant_norm, q=1)
-        D += dist_quant
+    num = np.zeros((n, n))
+    den = np.zeros((n, n))
 
-    # Distancia binaria: Jaccard
-    if p2 > 0:
-        dist_bin = dist_matrix_objects['jaccard'](X_bin)
-        D += dist_bin
+    # Quantitative variables: range-normalised absolute differences
+    for h in range(p1):
+        x = X[:, h]
+        valid = ~np.isnan(x)
+        r = np.nanmax(x) - np.nanmin(x) if valid.any() else 1.0
+        r = r if r > 0 else 1.0
+        xv = np.where(valid, x, 0.0)
+        w = np.outer(valid, valid)
+        num += w * (1.0 - np.abs(xv[:, None] - xv[None, :]) / r)
+        den += w
 
-    # Distancia categórica: Hamming (simple coincidencia)
-    if p3 > 0:
-        dist_multi = dist_matrix_objects['hamming'](X_multi)
-        D += dist_multi
+    # Binary variables: Jaccard (double absences are not counted)
+    for h in range(p1, p1 + p2):
+        x = X[:, h]
+        valid = ~np.isnan(x)
+        one = valid & (x == 1)
+        zero = valid & (x == 0)
+        w = np.outer(valid, valid) & ~np.outer(zero, zero)
+        num += np.outer(one, one)
+        den += w
 
+    # Multi-class variables: simple matching
+    for h in range(p1 + p2, p1 + p2 + p3):
+        x = X[:, h]
+        valid = ~np.isnan(x)
+        w = np.outer(valid, valid)
+        num += w * (x[:, None] == x[None, :])
+        den += w
+
+    with np.errstate(invalid="ignore", divide="ignore"):
+        S = num / den
+    if np.isnan(S).any():
+        warnings.warn("Some pairs of units have no valid comparison: their Gower distance is NaN.")
+    D = np.sqrt(np.clip(1.0 - S, 0.0, None))
+    np.fill_diagonal(D, 0.0)
     return D
 
 ################################################################################
@@ -216,6 +266,52 @@ def _normalize_p1(p1):
     return p1_list
 
 
+def _validate_categorical_parts(X_bin, X_multi):
+    """
+    Checks the coding of the binary and multi-class parts of a data matrix
+    (or of a single observation).
+
+      - Binary variables must be coded as 0/1. Jaccard is asymmetric: 1 must
+        denote presence (0-0 co-absences are ignored). With other codings
+        (e.g. 1/2) Jaccard silently becomes simple matching and Sokal-Michener
+        returns wrong values (and its matrix and point-to-point versions differ).
+      - Multi-class variables must be numerically coded. Any numeric codes are
+        valid (e.g. 0, 1, 2 or 1, 5, 17), since only equality between values
+        is used by the Hamming (matching) distance.
+
+    Missing values (NaN) are not supported in either part.
+
+    Raises:
+        TypeError  if any of the parts is not numeric.
+        ValueError if the binary part contains values other than 0/1.
+    """
+    if X_bin is not None and X_bin.size > 0:
+        try:
+            bin_vals = np.asarray(X_bin, dtype=float)
+        except (TypeError, ValueError):
+            raise TypeError(
+                "Binary variables must be numeric and coded as 0/1 "
+                "(1 = presence of the attribute)."
+            )
+        is_valid = (bin_vals == 0) | (bin_vals == 1)
+        if not np.all(is_valid):
+            bad_values = np.unique(bin_vals[~is_valid])[:5]
+            raise ValueError(
+                "Binary variables must be coded as 0/1 (1 = presence of the "
+                f"attribute, relevant for Jaccard). Found values: {bad_values}."
+            )
+
+    if X_multi is not None and X_multi.size > 0:
+        try:
+            multi_vals = np.asarray(X_multi, dtype=float)
+        except (TypeError, ValueError):
+            raise TypeError(
+                "Multi-class variables must be numerically coded. Any numeric "
+                "codes are valid (e.g. 0, 1, 2, ...), but not strings."
+            )
+        if np.isnan(multi_vals).any():
+            raise ValueError("Multi-class variables cannot contain missing values (NaN).")
+
 def _get_quantitative_blocks(X, p1, p2, p3):
     """
     Parses p1 (int or list) and returns a list of sub-arrays for each
@@ -245,6 +341,8 @@ def _get_quantitative_blocks(X, p1, p2, p3):
 
     X_bin   = X_arr[..., col:col + p2]           if p2 > 0 else None
     X_multi = X_arr[..., col + p2:col + p2 + p3] if p3 > 0 else None
+
+    _validate_categorical_parts(X_bin, X_multi)
 
     return quant_blocks, X_bin, X_multi
 
@@ -310,69 +408,6 @@ def _normalize_per_block(param, k, name):
         return list(param)
     return [param] * k
 
-
-################################################################################
-
-def compute_distances(xi, xr, p1, p2, p3, d1, d2, d3, q=1, S=None):
-    """
-    Calculates the per-block distances between two observations that are
-    involved in the Generalized Gower distance.
-
-    Parameters:
-        xi, xr : 1D array-like. A pair of mixed observations.
-        p1 : int or list of ints (quantitative block sizes).
-        p2, p3 : number of binary and multi-class variables.
-        d1 : str or list/tuple of str of length k.
-        d2, d3 : distances for binary and multi-class variables.
-        q  : int or list of ints of length k.
-        S  : covariance matrix (np.ndarray) if k == 1, or a list of length k
-             with one covariance matrix (or None) per block. Required for
-             blocks whose distance is 'mahalanobis' or 'robust_mahalanobis'
-             (see `compute_S_by_block`).
-
-    Returns:
-        tuple of k + 2 floats: (dist_q1, ..., dist_qk, dist_bin, dist_multi).
-    """
-    xi = ensure_flat_array(xi)
-    xr = ensure_flat_array(xr)
-
-    xi_q, xi_bin, xi_multi = _get_quantitative_blocks(xi, p1, p2, p3)
-    xr_q, xr_bin, xr_multi = _get_quantitative_blocks(xr, p1, p2, p3)
-    k = len(xi_q)
-    d1_list = _normalize_d1_per_block(d1, k)
-    q_list  = _normalize_per_block(q, k, 'q')
-    S_list  = _normalize_per_block(S, k, 'S')
-
-    dist_objects = get_dist_objects()
-    dist_list = []
-
-    for j, (a, b, d1_j, q_j, S_j) in enumerate(zip(xi_q, xr_q, d1_list, q_list, S_list), start=1):
-        if a.shape[0] == 0:
-            dist_list.append(0.0)
-            continue
-        if d1_j not in dist_objects:
-            raise NotImplementedError(
-                f"Distance '{d1_j}' (block {j}) has no point-to-point implementation."
-            )
-        if d1_j in ('mahalanobis', 'robust_mahalanobis') and S_j is None:
-            raise ValueError(
-                f"Quantitative block {j} uses '{d1_j}' and requires its covariance "
-                f"matrix in S (see compute_S_by_block)."
-            )
-
-        if d1_j == 'minkowski':
-            dist_list.append(dist_objects[d1_j](a, b, q=q_j))
-        elif d1_j == 'robust_mahalanobis':
-            dist_list.append(dist_objects[d1_j](a, b, S_robust=S_j))
-        elif d1_j == 'mahalanobis':
-            dist_list.append(dist_objects[d1_j](a, b, S=S_j))
-        else:
-            dist_list.append(dist_objects[d1_j](a, b))
-
-    dist_list.append(dist_objects[d2](xi_bin, xr_bin)     if p2 > 0 else 0.0)
-    dist_list.append(dist_objects[d3](xi_multi, xr_multi) if p3 > 0 else 0.0)
-
-    return tuple(dist_list)
 
 ################################################################################
 

@@ -574,19 +574,29 @@ def S_robust(X, method, alpha, epsilon=0.05, n_iters=20, weights=None):
         S_robust = np.diag(np.std(X, axis=0)) @ R_robust_ @ np.diag(np.std(X, axis=0)) 
 
     else:
-        w = weights
-        n = len(X)
-        Dw = sparse.diags(w)
-        I = np.identity(n)
-        ones_arr = np.ones(n)
-        Jw = np.sqrt(Dw) @ (I - ones_arr @ w.T)
-        Xw = Jw @ X # Computational problems when n is too large since is an n x n matrix.
+        # Xw = Jw @ X, with Jw = Dw^{1/2} (I - 1 w') and 1'w = 1 (Albarran, Grane and
+        # Scielzo-Ortiz). Row i of Xw is sqrt(w_i) * (x_i - xbar_w), with xbar_w = X'w
+        # the weighted mean, so Xw' Xw is the weighted covariance matrix.
+        # Computed row-wise to avoid building the n x n matrix Jw.
+        # (Previous version used `ones_arr @ w.T`, which is the scalar sum(w), so
+        # Jw reduced to Dw^{1/2} (I - sum(w)) and the data were not centred.)
+        w = np.asarray(weights, dtype=float).ravel()
+        if w.shape[0] != X.shape[0]:
+            raise ValueError('weights must have one entry per row of X.')
+        if np.any(w < 0) or w.sum() <= 0:
+            raise ValueError('weights must be non-negative and not all zero.')
+        w = w / w.sum()
+        xbar_w = X.T @ w
+        Xw = np.sqrt(w)[:, None] * (X - xbar_w[None, :])
         # Se calcula la matriz de correlaciones robustas para Data.
         R_robust_ = R_robust(Xw, method, alpha)
         # Se aplica el algoritmo de Delvin a la matriz de correlaciones robustas calculada.
         R_robust_, i = delvin_algorithm(M=R_robust_, epsilon=epsilon, n_iters=n_iters)
         # Se calcula la matriz de covarianzas robustas a partir de la matriz de correlaciones robustas.
-        S_robust = np.diag(np.std(Xw, axis=0)) @ R_robust_ @ np.diag(np.std(Xw, axis=0)) 
+        # Weighted standard deviations: sum_i w_i (x_ij - xbar_wj)^2 = sum_i Xw_ij^2, since sum(w) = 1.
+        # (np.std(Xw) would give approximately sd_w / sqrt(n).)
+        sd_w = np.sqrt(np.sum(Xw**2, axis=0))
+        S_robust = np.diag(sd_w) @ R_robust_ @ np.diag(sd_w)
 
     return S_robust
 

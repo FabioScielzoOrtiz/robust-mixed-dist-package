@@ -1,6 +1,6 @@
 Metadata-Version: 2.4
 Name: robust-mixed-dist
-Version: 0.1.31
+Version: 0.2.0
 Summary: Compute statistical robust distances for mixed data.
 Home-page: https://github.com/FabioScielzoOrtiz/robust_mixed_dist-package
 Author: Fabio Scielzo-Ortiz
@@ -45,3 +45,9 @@ The package is located in Python Package Index (PyPI), the standard repository o
 - **Package documentation:** https://fabioscielzoortiz.github.io/robust-mixed-dist-docu/intro.html
 
 - **Paper link:** https://raco.cat/index.php/SORT/article/view/9900373
+
+## Changes in version 0.2.0
+
+- `simple_gower_dist` and `simple_gower_dist_matrix` now compute Gower's (1971) distance, $\sqrt{1-s}$, where $s$ averages the partial similarities over the valid comparisons: range-normalised for quantitative variables, Jaccard for binary variables (double absences are not counted) and simple matching for multi-class variables. Missing values (NaN) are allowed and are not counted. Previous versions returned the sum of the three block distances, so results differ from versions <= 0.1.31.
+- `S_robust` with `weights`: the data are now centred with the weighted mean and scaled with the weighted standard deviations. With equal weights the result coincides with the unweighted estimate. Generalized Gower and related metric scaling distances were not affected by the previous scaling, since they standardise each block by its geometric variability.
+- Generalized Gower and related metric scaling now check that binary variables are coded 0/1 and that categorical variables are numeric and have no missing values, and raise an informative error otherwise.

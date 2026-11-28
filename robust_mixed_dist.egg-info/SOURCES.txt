@@ -11,3 +11,5 @@ robust_mixed_dist.egg-info/SOURCES.txt
 robust_mixed_dist.egg-info/dependency_links.txt
 robust_mixed_dist.egg-info/requires.txt
 robust_mixed_dist.egg-info/top_level.txt
+tests/test_gower_1971.py
+tests/test_s_robust_weights.py
