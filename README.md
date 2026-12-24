@@ -17,6 +17,11 @@ The package is located in Python Package Index (PyPI), the standard repository o
 
 - **Paper link:** https://raco.cat/index.php/SORT/article/view/9900373
 
+## Changes in version 0.2.1
+
+- `S_robust` computes each robust variance once per variable instead of once per pair of variables, which makes it faster. Results do not change.
+- The distance matrix functions of generalized Gower and related metric scaling accept precomputed covariance matrices through the new argument `S`.
+
 ## Changes in version 0.2.0
 
 - `simple_gower_dist` and `simple_gower_dist_matrix` now compute Gower's (1971) distance, $\sqrt{1-s}$, where $s$ averages the partial similarities over the valid comparisons: range-normalised for quantitative variables, Jaccard for binary variables (double absences are not counted) and simple matching for multi-class variables. Missing values (NaN) are allowed and are not counted. Previous versions returned the sum of the three block distances, so results differ from versions <= 0.1.31.

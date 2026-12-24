@@ -376,7 +376,7 @@ def robust_var(Xj, method, alpha=None) :
     
 ################################################################################
 
-def robust_corr(Xj, Xr, method, alpha=None) :
+def robust_corr(Xj, Xr, method, alpha=None, var_j=None, var_r=None) :
     """
     Compute the robust correlation between `Xj` and `Xr` by different methods.
 
@@ -385,6 +385,7 @@ def robust_corr(Xj, Xr, method, alpha=None) :
     Xj, Xr : two vectors representing a quantitative statistical variables.  
     method: the method to be used for computing the robust variance of `Xj`. Must be an string in ['MAD', 'trimmed', 'winsorized'].
     alpha : a real number in [0,1] that is used if `method` is 'trimmed' or 'winsorized'. 
+    var_j, var_r : robust variances of `Xj` and `Xr`, if already computed. If None, they are computed here.
 
     Returns
     -------
@@ -400,20 +401,25 @@ def robust_corr(Xj, Xr, method, alpha=None) :
     elif isinstance(Xr, pd.Series):
         Xr = Xr.to_numpy()
 
+    if var_j is None:
+        var_j = robust_var(Xj, method, alpha)
+    if var_r is None:
+        var_r = robust_var(Xr, method, alpha)
+
     # Si la varianza robusta de X_j es cero, la version estandarizada de X_j es la propia X_j.
-    if robust_var(Xj, method, alpha) == 0 :
+    if var_j == 0 :
         Xj_std = Xj
     # Si la varianza robusta de X_j es distinta de cero.
     else :
        # Se estandariza X_j como se especifica en la seccion 7.2.2.
-        Xj_std = Xj / np.sqrt(robust_var(Xj, method, alpha))
+        Xj_std = Xj / np.sqrt(var_j)
     # Si la varianza robusta de X_r es cero, la version estandarizada de X_r es la propia X_r.
-    if np.sqrt(robust_var(Xr, method, alpha)) == 0 :
+    if np.sqrt(var_r) == 0 :
         Xr_std = Xr
     # Si la varianza robusta de X_res distinta de cero.
     else :
       # Se estandariza X_r como se especifica en la seccion 7.2.2.  
-      Xr_std = Xr / np.sqrt(robust_var(Xr, method, alpha))
+      Xr_std = Xr / np.sqrt(var_r)
       
     # Se calcula la correlacion robusta como se especifica en la seccion 7.2.2, evitando problemas de divisionalidad.
     robust_var_3 = robust_var(Xj_std + Xr_std, method, alpha)
@@ -449,9 +455,13 @@ def R_robust(X, method, alpha=None) :
     p = X.shape[1]
     M =  np.zeros((p,p))
 
+    # The robust variance of each variable is computed once, not once per pair.
+    robust_vars = [robust_var(X[:,j], method, alpha) for j in range(0,p)]
+
     for j,r in product(range(0,p), range(0,p)) :
 
-        M[j,r] = robust_corr(Xj=X[:,j], Xr=X[:,r], method=method, alpha=alpha)
+        M[j,r] = robust_corr(Xj=X[:,j], Xr=X[:,r], method=method, alpha=alpha,
+                             var_j=robust_vars[j], var_r=robust_vars[r])
 
     return M
 
