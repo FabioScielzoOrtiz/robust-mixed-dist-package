@@ -1,6 +1,6 @@
 Metadata-Version: 2.4
 Name: robust-mixed-dist
-Version: 0.2.0
+Version: 0.2.1
 Summary: Compute statistical robust distances for mixed data.
 Home-page: https://github.com/FabioScielzoOrtiz/robust_mixed_dist-package
 Author: Fabio Scielzo-Ortiz
@@ -45,6 +45,11 @@ The package is located in Python Package Index (PyPI), the standard repository o
 - **Package documentation:** https://fabioscielzoortiz.github.io/robust-mixed-dist-docu/intro.html
 
 - **Paper link:** https://raco.cat/index.php/SORT/article/view/9900373
+
+## Changes in version 0.2.1
+
+- `S_robust` computes each robust variance once per variable instead of once per pair of variables, which makes it faster. Results do not change.
+- The distance matrix functions of generalized Gower and related metric scaling accept precomputed covariance matrices through the new argument `S`.
 
 ## Changes in version 0.2.0
 

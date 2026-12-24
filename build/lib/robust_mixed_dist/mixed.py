@@ -413,7 +413,7 @@ def _normalize_per_block(param, k, name):
 
 def compute_dist_matrices(
         X, p1, p2, p3, d1, d2, d3, q=1, 
-        robust_method='trimmed', epsilon=0.05, alpha=0.05, n_iters=20, weights=None
+        robust_method='trimmed', epsilon=0.05, alpha=0.05, n_iters=20, weights=None, S=None
 ):
     """
     Calculates the distance matrices that are involved in the Generalized Gower distance.
@@ -429,6 +429,8 @@ def compute_dist_matrices(
       epsilon: parameter used by the Delvin algorithm that is used when computing the robust covariance matrix. Only needed when d1 = 'robust_mahalanobis'.
       n_iter: maximum number of iterations used by the Delvin algorithm. Only needed when d1 = 'robust_mahalanobis'.
       weights: the sample weights. Only used if provided and d1 = 'robust_mahalanobis'.  
+      S: robust covariance matrix of the quantitative variables, if already computed. Only used if d1 = 'robust_mahalanobis'.
+         If None, it is computed here.
         
     Returns:
       D1, D2, D3: the distances matrices associated to the quantitative, binary and multi-class variables, respectively.
@@ -450,7 +452,9 @@ def compute_dist_matrices(
         if d1 == 'minkowski':
             D1 = dist_matrix_objects[d1](X_quant, q)
         elif d1 == 'robust_mahalanobis':
-            S_robust_est = S_robust(X=X_quant, method=robust_method, alpha=alpha, epsilon=epsilon, n_iters=n_iters, weights=weights)
+            S_robust_est = S if S is not None else S_robust(
+                X=X_quant, method=robust_method, alpha=alpha, epsilon=epsilon, n_iters=n_iters, weights=weights
+            )
             D1 = dist_matrix_objects[d1](X_quant, S_robust=S_robust_est)
         else:
             D1 = dist_matrix_objects[d1](X_quant)
@@ -466,7 +470,7 @@ def compute_dist_matrices(
 
 def compute_dist_matrices_by_block(
         X, p1, p2, p3, d1, d2, d3,
-        q=1, robust_method='trimmed', epsilon=0.05, alpha=0.05, n_iters=20, weights=None
+        q=1, robust_method='trimmed', epsilon=0.05, alpha=0.05, n_iters=20, weights=None, S=None
 ):
     """
     Computes one distance matrix per block: k quantitative blocks (defined by p1),
@@ -481,6 +485,8 @@ def compute_dist_matrices_by_block(
         q  : int or list of ints of length k (Minkowski parameter per block).
         robust_method, epsilon, alpha, n_iters, weights : robust covariance
             parameters, global across blocks (used when a block uses 'robust_mahalanobis').
+        S : covariance matrix per block, as returned by compute_S_by_block, if already
+            computed. Only used by the 'robust_mahalanobis' blocks. If None, it is computed here.
 
     Returns:
         dist_list : list of k + 2 (n x n) arrays [D_q1, ..., D_qk, D_bin, D_multi].
@@ -490,19 +496,20 @@ def compute_dist_matrices_by_block(
     k = len(quant_blocks)
     d1_list = _normalize_d1_per_block(d1, k)
     q_list  = _normalize_per_block(q, k, 'q')
+    S_list  = _normalize_per_block(S, k, 'S')
     n = quant_blocks[0].shape[0]   # always exists, even with 0 columns
 
     dist_matrix_objects = get_dist_matrix_objects()
     dist_list = []
 
-    for X_q, d1_i, q_i in zip(quant_blocks, d1_list, q_list):
+    for X_q, d1_i, q_i, S_i in zip(quant_blocks, d1_list, q_list, S_list):
         if X_q.shape[1] == 0:
             dist_list.append(np.zeros((n, n)))
             continue
         D_q, _, _ = compute_dist_matrices(
             X=X_q, p1=X_q.shape[1], p2=0, p3=0, d1=d1_i, d2=d2, d3=d3,
             q=q_i, robust_method=robust_method, epsilon=epsilon,
-            alpha=alpha, n_iters=n_iters, weights=weights
+            alpha=alpha, n_iters=n_iters, weights=weights, S=S_i
         )
         dist_list.append(D_q)
 
@@ -669,7 +676,7 @@ def compute_geometric_var(
 def generalized_gower_dist_matrix(
         X, p1, p2, p3, d1, d2, d3, 
         q=1, robust_method='trimmed', alpha=0.05, epsilon=0.05, n_iters=20, weights=None,
-        return_combined_distances = False
+        return_combined_distances = False, S=None
     ):        
     """
     Calculates the Generalized Gower matrix for a data matrix.
@@ -696,6 +703,8 @@ def generalized_gower_dist_matrix(
         epsilon : parameter used by the Delvin transformation. epsilon=0.05 is recommended. Only needed when d1 = 'robust_mahalanobis'.
         n_iter : maximum number of iterations run by the Delvin algorithm. Only needed when d1 = 'robust_mahalanobis'.
         weights: the sample weights. Only used if provided and d1 = 'robust_mahalanobis'.  
+        S: covariance matrix per quantitative block, as returned by compute_S_by_block, if already computed.
+           Only used by the 'robust_mahalanobis' blocks. If None, it is computed here.
     
     Returns:
         dist : (n x n) Generalized Gower distance matrix.
@@ -706,7 +715,7 @@ def generalized_gower_dist_matrix(
     dist_list = compute_dist_matrices_by_block(
         X=X, p1=p1, p2=p2, p3=p3, d1=d1, d2=d2, d3=d3,
         q=q, robust_method=robust_method, epsilon=epsilon,
-        alpha=alpha, n_iters=n_iters, weights=weights
+        alpha=alpha, n_iters=n_iters, weights=weights, S=S
     )
 
     n = dist_list[0].shape[0]
@@ -1106,7 +1115,7 @@ def related_metric_scaling_dist_matrix_faster(
         X, p1, p2, p3, d1, d2, d3,
         q=1, robust_method='trimmed', epsilon=0.05, alpha=0.05, n_iters=20,
         weights=None, Gs_PSD_transformation=True, n_components=10,
-        atol=1e-7, return_combined_distances=False
+        atol=1e-7, return_combined_distances=False, S=None
 ):
     """
     Calculates a faster estimation of the Related Metric Scaling matrix.
@@ -1116,6 +1125,8 @@ def related_metric_scaling_dist_matrix_faster(
         n_components : number of components for the truncated SVD used in the
                        faster Gram-matrix square-root approximation.
         atol         : numerical tolerance for zero-clamping.
+        S            : covariance matrix per quantitative block (see
+                       generalized_gower_dist_matrix).
     """
 
     # ------------------------------------------------------------------ #
@@ -1125,7 +1136,7 @@ def related_metric_scaling_dist_matrix_faster(
     dist_list = compute_dist_matrices_by_block(
         X=X, p1=p1, p2=p2, p3=p3, d1=d1, d2=d2, d3=d3,
         q=q, robust_method=robust_method, epsilon=epsilon,
-        alpha=alpha, n_iters=n_iters, weights=weights
+        alpha=alpha, n_iters=n_iters, weights=weights, S=S
     )
 
     # ------------------------------------------------------------------ #
