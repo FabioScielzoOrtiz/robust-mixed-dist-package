@@ -5,7 +5,7 @@ with open("README.md", "r", encoding="utf-8") as fh:
 
 setup(
     name="robust-mixed-dist",
-    version="0.2.1",
+    version="0.2.2",
     author="Fabio Scielzo-Ortiz",
     author_email="fabio.scielzoortiz@gmail.com",
     description="Compute statistical robust distances for mixed data.",

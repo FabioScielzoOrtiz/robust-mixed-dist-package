@@ -17,6 +17,22 @@ The package is located in Python Package Index (PyPI), the standard repository o
 
 - **Paper link:** https://raco.cat/index.php/SORT/article/view/9900373
 
+## Changes in version 0.2.2
+
+New distances for the binary and multi-class variables, available in generalized Gower and related metric scaling through `d2` and `d3`. The existing options do not change, so previous results are reproduced.
+
+| Variables | Option | Distance | Euclidean |
+|---|---|---|---|
+| Binary (`d2`) | `'jaccard'` | $1-s$, Jaccard | not in general |
+| Binary (`d2`) | `'jaccard_sqrt'` (new) | $\sqrt{1-s}$, Jaccard | yes |
+| Binary (`d2`) | `'sokal'` | $2R/(n+R)$, SciPy's `sokalmichener`, also known as Rogers-Tanimoto | not in general |
+| Binary (`d2`) | `'sokal_michener'` (new) | $1-s = R/n$, simple matching | not in general |
+| Binary (`d2`) | `'sokal_michener_sqrt'` (new) | $\sqrt{1-s}$, simple matching | yes |
+| Multi-class (`d3`) | `'hamming'` | $1-s$, simple matching | not in general |
+| Multi-class (`d3`) | `'hamming_sqrt'` (new) | $\sqrt{1-s}$, simple matching | yes |
+
+Here $s$ is the similarity coefficient, $n$ the number of variables of the block and $R$ the number of them in which the two units differ. Generalized Gower is Euclidean when all its blocks are. For binary data, the `_sqrt` options correspond to equation (1) of the SORT paper up to a constant factor, which cancels out when each block is divided by its geometric variability. The results of the SORT and ADAC papers were obtained with `'jaccard'`, `'sokal'` and `'hamming'`. Methods that accept any dissimilarity, such as $k$-medoids, work with all the options.
+
 ## Changes in version 0.2.1
 
 - `S_robust` computes each robust variance once per variable instead of once per pair of variables, which makes it faster. Results do not change.

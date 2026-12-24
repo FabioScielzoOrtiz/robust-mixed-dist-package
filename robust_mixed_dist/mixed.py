@@ -26,11 +26,19 @@ from robust_mixed_dist.binary import (
     sokal_dist_matrix, 
     sokal_dist, 
     jaccard_dist_matrix, 
-    jaccard_dist
+    jaccard_dist,
+    sokal_michener_dist_matrix,
+    sokal_michener_dist,
+    sokal_michener_sqrt_dist_matrix,
+    sokal_michener_sqrt_dist,
+    jaccard_sqrt_dist_matrix,
+    jaccard_sqrt_dist
 )
 from robust_mixed_dist.multiclass import (
     hamming_dist_matrix, 
-    hamming_dist
+    hamming_dist,
+    hamming_sqrt_dist_matrix,
+    hamming_sqrt_dist
 )
 
 ################################################################################
@@ -46,7 +54,11 @@ def get_dist_matrix_objects():
         'robust_mahalanobis': robust_mahalanobis_dist_matrix,
         'sokal': sokal_dist_matrix,
         'jaccard': jaccard_dist_matrix,
-        'hamming': hamming_dist_matrix
+        'sokal_michener': sokal_michener_dist_matrix,
+        'sokal_michener_sqrt': sokal_michener_sqrt_dist_matrix,
+        'jaccard_sqrt': jaccard_sqrt_dist_matrix,
+        'hamming': hamming_dist_matrix,
+        'hamming_sqrt': hamming_sqrt_dist_matrix
     }
 
 ################################################################################
@@ -61,7 +73,11 @@ def get_dist_objects():
         'robust_mahalanobis': robust_mahalanobis_dist,
         'sokal': sokal_dist,
         'jaccard': jaccard_dist,
-        'hamming': hamming_dist        
+        'sokal_michener': sokal_michener_dist,
+        'sokal_michener_sqrt': sokal_michener_sqrt_dist,
+        'jaccard_sqrt': jaccard_sqrt_dist,
+        'hamming': hamming_dist,
+        'hamming_sqrt': hamming_sqrt_dist
     }
 
 ################################################################################
@@ -422,8 +438,8 @@ def compute_dist_matrices(
       X: a pandas/polars data-frame or a numpy array. Represents a data matrix.
       p1, p2, p3: number of quantitative, binary and multi-class variables in the considered data matrix, respectively. Must be a non negative integer.
       d1: name of the distance to be computed for quantitative variables. Must be an string in ['euclidean', 'minkowski', 'canberra', 'mahalanobis', 'robust_mahalanobis']. 
-      d2: name of the distance to be computed for binary variables. Must be an string in ['sokal', 'jaccard'].
-      d3: name of the distance to be computed for multi-class variables. Must be an string in ['matching'].
+      d2: name of the distance to be computed for binary variables. Must be an string in ['sokal', 'jaccard', 'sokal_michener', 'sokal_michener_sqrt', 'jaccard_sqrt'].
+      d3: name of the distance to be computed for multi-class variables. Must be an string in ['hamming', 'hamming_sqrt'].
       q: the parameter that defines the Minkowski distance. Must be a positive integer.
       robust_method: the robust_method to be used for computing the robust covariance matrix. Only needed when d1 = 'robust_mahalanobis'.
       epsilon: parameter used by the Delvin algorithm that is used when computing the robust covariance matrix. Only needed when d1 = 'robust_mahalanobis'.
@@ -652,8 +668,8 @@ def compute_geometric_var(
         X: a pandas/polars data-frame or a numpy array. Represents a data matrix.
         p1, p2, p3: number of quantitative, binary and multi-class variables in the considered data matrix, respectively. Must be a non negative integer.
         d1: name of the distance to be computed for quantitative variables. Must be an string in ['euclidean', 'minkowski', 'canberra', 'mahalanobis', 'robust_mahalanobis']. 
-        d2: name of the distance to be computed for binary variables. Must be an string in ['sokal', 'jaccard'].
-        d3: name of the distance to be computed for multi-class variables. Must be an string in ['matching'].
+        d2: name of the distance to be computed for binary variables. Must be an string in ['sokal', 'jaccard', 'sokal_michener', 'sokal_michener_sqrt', 'jaccard_sqrt'].
+        d3: name of the distance to be computed for multi-class variables. Must be an string in ['hamming', 'hamming_sqrt'].
         q: the parameter that defines the Minkowski distance. Must be a positive integer.
         robust_method: the robust_method to be used for computing the robust covariance matrix. Only needed when d1 = 'robust_mahalanobis'.
         epsilon: parameter used by the Delvin algorithm that is used when computing the robust covariance matrix. Only needed when d1 = 'robust_mahalanobis'.
@@ -695,8 +711,8 @@ def generalized_gower_dist_matrix(
                quantitative blocks (i.e. len(p1) if p1 is a list), giving a
                distance per block (e.g. block 1 -> 'euclidean', block 2 ->
                'mahalanobis').
-        d2: name of the distance to be computed for binary variables. Must be an string in ['sokal', 'jaccard'].
-        d3: name of the distance to be computed for multi-class variables. Must be an string in ['hamming'].
+        d2: name of the distance to be computed for binary variables. Must be an string in ['sokal', 'jaccard', 'sokal_michener', 'sokal_michener_sqrt', 'jaccard_sqrt'].
+        d3: name of the distance to be computed for multi-class variables. Must be an string in ['hamming', 'hamming_sqrt'].
         q: the parameter that defines the Minkowski distance. Must be a positive integer.
         robust_method: the robust_method to be used for computing the robust covariance matrix. Only needed when d1 = 'robust_mahalanobis'.
         alpha : a real number in [0,1] that is used if `robust_method` is 'trimmed' or 'winsorized'. Only needed when d1 = 'robust_mahalanobis'.
@@ -1013,8 +1029,8 @@ def related_metric_scaling_dist_matrix(
                quantitative blocks (i.e. len(p1) if p1 is a list), giving a
                distance per block (e.g. block 1 -> 'euclidean', block 2 ->
                'mahalanobis').
-        d2 : distance for binary variables.    One of ['sokal', 'jaccard'].
-        d3 : distance for multi-class variables. One of ['hamming'].
+        d2 : distance for binary variables.    One of ['sokal', 'jaccard', 'sokal_michener', 'sokal_michener_sqrt', 'jaccard_sqrt'].
+        d3 : distance for multi-class variables. One of ['hamming', 'hamming_sqrt'].
         q  : Minkowski parameter (positive int).
         robust_method : robust covariance method; used when d1='robust_mahalanobis'.
                          Global across all blocks.
